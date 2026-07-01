@@ -3,9 +3,43 @@
 [![CI](https://github.com/PlatformStackPulse/tf-atom-db-instance-aws/actions/workflows/ci.yml/badge.svg)](https://github.com/PlatformStackPulse/tf-atom-db-instance-aws/actions/workflows/ci.yml)
 ![Terraform](https://img.shields.io/badge/terraform-%3E%3D1.6.0-blueviolet)
 
-## Purpose
+Single AWS RDS database instance atom with tf-label naming, configurable engine, storage autoscaling, networking, encryption, backups, and monitoring.
 
-Single RDS database instance with configurable engine, storage, networking, and encryption.
+## Features
+
+- **RDS instance provisioning** — one `aws_db_instance` with a tf-label-derived identifier (`namespace-stage-name`).
+- **Engine agnostic** — defaults to PostgreSQL 16.4 on `db.t3.micro`, overridable to any supported engine/version/class.
+- **Storage autoscaling** — `allocated_storage` with an optional `max_allocated_storage` ceiling and configurable `storage_type` (gp3 by default).
+- **Encryption at rest** — `storage_encrypted` on by default with an optional customer-managed `kms_key_id`.
+- **Networking controls** — `db_subnet_group_name`, `vpc_security_group_ids`, `publicly_accessible`, and `port`.
+- **Backups & maintenance** — `backup_retention_period`, `backup_window`, `maintenance_window`, and multi-AZ support.
+- **Safety guards** — `deletion_protection`, `skip_final_snapshot` (with an auto-derived `-final` snapshot identifier), and `copy_tags_to_snapshot`.
+- **Observability** — Performance Insights and enhanced monitoring (`monitoring_interval` + `monitoring_role_arn`).
+- **Toggle** — set `enabled = false` to create no resources while keeping the module in the graph.
+
+## Usage
+
+```hcl
+module "db" {
+  source = "git::https://github.com/PlatformStackPulse/tf-atom-db-instance-aws.git?ref=v1.0.0"
+
+  # tf-label naming context
+  namespace = "eg"
+  stage     = "prod"
+  name      = "app"
+
+  # Required
+  username = "dbadmin"
+
+  # Common overrides
+  password               = var.db_password
+  db_name                = "appdb"
+  instance_class         = "db.t3.small"
+  allocated_storage      = 50
+  db_subnet_group_name   = aws_db_subnet_group.this.name
+  vpc_security_group_ids = [aws_security_group.db.id]
+}
+```
 
 ## Module Documentation
 
@@ -95,3 +129,24 @@ Single RDS database instance with configurable engine, storage, networking, and 
 | <a name="output_port"></a> [port](#output\_port) | Port of the RDS instance |
 | <a name="output_resource_id"></a> [resource\_id](#output\_resource\_id) | Resource ID of the RDS instance |
 <!-- END_TF_DOCS -->
+
+## Tests
+
+Unit tests run against a mock AWS provider (no credentials, no real resources) and cover both the enabled and disabled code paths.
+
+```bash
+# Unit tests (mock provider)
+terraform init -backend=false
+terraform test -test-directory=tests/unit
+
+# or via the Makefile
+make test-unit
+
+# Integration tests (requires real AWS credentials)
+terraform test -test-directory=tests/integration
+```
+
+| Test | Path | Asserts |
+|------|------|---------|
+| `creates_when_enabled` | `tests/unit/main_test.tftest.hcl` | Applying with valid inputs yields non-null `id`, `arn`, and `endpoint` outputs. |
+| `disabled_creates_nothing` | `tests/unit/main_test.tftest.hcl` | With `enabled = false`, the `id`, `arn`, and `endpoint` outputs are `null`. |
