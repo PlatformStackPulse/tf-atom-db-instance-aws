@@ -27,7 +27,7 @@ Single AWS RDS database instance atom with tf-label naming, configurable engine,
 
 ```hcl
 module "db" {
-  source = "git::https://github.com/PlatformStackPulse/tf-atom-db-instance-aws.git?ref=v1.0.0"
+  source = "git::https://github.com/PlatformStackPulse/tf-atom-db-instance-aws.git?ref=v1.2.0"
 
   # tf-label naming context
   namespace = "eg"
